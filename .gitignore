@@ -1,0 +1,32 @@
+# Build output
+/build/
+/Debug/
+/Release/
+
+# Tool and dependency caches
+/.cache/
+/cmake-build-*/
+/compile_commands.json
+
+# Object and binary artifacts
+*.o
+*.obj
+*.a
+*.lib
+*.su
+*.d
+*.map
+*.elf
+*.bin
+*.hex
+*.list
+
+# IDE and local machine settings
+/.vscode/
+/.idea/
+/.stm32env
+*.code-workspace
+
+# OS files
+.DS_Store
+Thumbs.db
