@@ -9,10 +9,10 @@ TEXT = PATH.read_text(encoding="utf-8", errors="replace")
 
 EXPECTED = {
     "configUSE_PREEMPTION": "1",
-    "configTICK_RATE_HZ": r"\(\s*\(\s*uint32_t\s*\)\s*1000\s*\)",
+    "configTICK_RATE_HZ": r"\(\(\s*TickType_t\s*\)\s*1000\s*\)",
     "configSUPPORT_STATIC_ALLOCATION": "1",
-    "configSUPPORT_DYNAMIC_ALLOCATION": "0",
-    "configUSE_TIMERS": "0",
+    "configSUPPORT_DYNAMIC_ALLOCATION": "1",
+    "configUSE_TIMERS": "1",
     "configCHECK_FOR_STACK_OVERFLOW": "2",
 }
 
