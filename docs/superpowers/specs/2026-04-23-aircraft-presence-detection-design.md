@@ -91,7 +91,9 @@
 
 - 周期触发采样与判定；
 - 比较当前稳定状态与上一次已上报状态；
-- 只在首次有效状态或状态切换时输出串口日志；
+- 按两类日志策略输出串口日志：
+  稳定状态日志用于 present/absent 首次建立和切换；
+  异常日志用于 `uncertain` 或 ADC 采样失败，并按 1 秒节流；
 - 为后续 CAN 使用暴露查询接口。
 
 首版明确要求该 service 放在 `app_legacy_service_runtime()` 的 CAN 模式分支之前执行，
@@ -138,8 +140,9 @@ typedef enum
 2. presence service 读取 ADC 快照。
 3. 决策层根据双阈值产生 `present / absent / uncertain`。
 4. 若结果为 `uncertain`，保持上次稳定状态。
-5. 若稳定状态首次建立或发生变化，则通过 `log_uart()` 输出日志。
-6. 当前稳定状态和最近一次快照保存在模块静态上下文，供后续 CAN 查询。
+5. 若稳定状态首次建立或发生变化，则通过 `log_uart()` 输出状态日志，并带上 `det1/det2` 电压值。
+6. 若判定结果持续处于 `uncertain`，则按 1 秒一次输出异常日志，并带上当前 `det1/det2` 电压值。
+7. 当前稳定状态和最近一次快照保存在模块静态上下文，供后续 CAN 查询。
 
 ## Logging Behavior
 
@@ -147,16 +150,24 @@ typedef enum
 
 日志策略：
 
-- 初始化后首次得到稳定状态时输出一次；
-- 之后仅在状态变化时输出；
-- 可同时带上两路电压值，便于后续现场核对。
+- 初始化后首次得到稳定状态时输出一次状态日志；
+- 之后仅在稳定状态变化时输出状态日志；
+- 如果判定落入 `uncertain`，则视为异常状态，按 1 秒一次输出异常日志；
+- 如果 ADC 采样失败，也按 1 秒一次输出异常日志；
+- 所有状态/异常日志都带上两路检测电压值，便于后续现场核对。
 
 日志格式建议：
 
 - `AIRCRAFT presence=present det1=1160mV det2=1010mV`
 - `AIRCRAFT presence=absent det1=1650mV det2=830mV`
+- `AIRCRAFT presence=uncertain det1=1320mV det2=900mV`
+- `AIRCRAFT adc_error det1=1160mV det2=1010mV`
 
-不建议在 `uncertain` 时持续打印，否则在插拔过渡期和噪声环境下会刷屏。
+其中：
+
+- `present/absent` 属于稳定状态日志；
+- `uncertain/adc_error` 属于异常日志；
+- 异常日志要求在异常持续期间维持 1Hz 节流，而不是只打印一次。
 
 ## ADC Sampling Strategy
 
@@ -184,13 +195,15 @@ typedef enum
 
 - 不更新稳定状态；
 - 不伪造 present/absent；
-- 可按现有串口风格输出一次错误日志，避免连续刷屏。
+- 若已有最近一次成功快照，则按 1 秒一次输出 `adc_error` 日志，并带上最近一次 `det1/det2` 电压值；
+- 若系统尚无任何成功快照，则也按 1 秒一次输出 `adc_error` 日志，但电压字段允许使用 `NA` 占位。
 
 如果得到的电压不落入任一稳定区：
 
 - 视为 `uncertain`；
 - 保持上一次稳定状态；
-- 不主动输出状态切换日志。
+- 不改变对外稳定状态；
+- 在异常持续期间按 1 秒一次输出 `uncertain` 日志，并带上当前 `det1/det2` 电压值。
 
 ## Testing Strategy
 
@@ -203,6 +216,7 @@ typedef enum
 - `RK_DET_1` / `RK_DET_2` 两路 ADC 输入被业务代码引用；
 - 状态接口存在；
 - 串口日志前缀存在；
+- `uncertain` / `adc_error` 异常日志具备 1 秒节流设计；
 - `present / absent` 判定阈值常量存在。
 
 ### Logic-focused checks
@@ -212,6 +226,8 @@ typedef enum
 - 明确 absent 样本会判定 absent；
 - 明确 present 样本会判定 present；
 - 中间区会保持上一次稳定状态。
+- 异常持续期间只按 1Hz 频率发出 `uncertain` 或 `adc_error` 日志；
+- 异常日志会携带 `det1/det2` 两路电压值，或在无成功采样历史时输出 `NA`。
 
 ### Hardware validation
 
@@ -238,7 +254,8 @@ typedef enum
 
 - 周期业务中能读取 `RK_DET_1` 和 `RK_DET_2`；
 - 能按双阈值规则得出稳定 present/absent 状态；
-- 首次稳定状态和状态变化时会输出串口日志；
+- 首次稳定状态和状态变化时会输出带 `det1/det2` 的串口日志；
+- 当结果持续 `uncertain` 或 ADC 采样失败时，会按 1 秒一次输出异常日志；
 - 提供后续 CAN 可复用的状态/快照查询接口；
 - 相关主机侧检查通过；
 - `make -j4` 通过。
