@@ -1,6 +1,7 @@
 #include "app_legacy_rtos.h"
 
 #include "FreeRTOS.h"
+#include "aircraft_presence.h"
 #include "can_if.h"
 #include "ch224_i2c.h"
 #include "dronecan_node.h"
@@ -26,6 +27,7 @@
 #define APP_SELF_TEST_REASON_BOOT   0x42U
 #define APP_SELF_TEST_REASON_PERIODIC 0x50U
 #define APP_SELF_TEST_REASON_TRIGGER 0x54U
+#define APP_AIRCRAFT_PRESENCE_ERROR_LOG_PERIOD_MS 1000U
 
 typedef struct
 {
@@ -42,6 +44,13 @@ typedef struct
   uint8_t fix_type;
   bool valid;
 } app_gps_summary_t;
+
+typedef enum
+{
+  APP_AIRCRAFT_ERROR_NONE = 0,
+  APP_AIRCRAFT_ERROR_UNCERTAIN,
+  APP_AIRCRAFT_ERROR_ADC,
+} app_aircraft_error_kind_t;
 
 extern CAN_HandleTypeDef hcan;
 extern I2C_HandleTypeDef hi2c1;
@@ -77,6 +86,10 @@ static volatile bool s_gps_error_pending = false;
 static volatile uint32_t s_gps_error_code = HAL_UART_ERROR_NONE;
 static app_gps_summary_t s_gps_summary = {0};
 static char s_gps_last_emit_utc[16] = {0};
+static aircraft_presence_state_t s_aircraft_presence_last_reported_state = AIRCRAFT_PRESENCE_UNKNOWN;
+static uint32_t s_aircraft_presence_last_error_log_tick = 0U;
+static app_aircraft_error_kind_t s_aircraft_presence_last_error_kind = APP_AIRCRAFT_ERROR_NONE;
+static bool s_aircraft_presence_error_tick_valid = false;
 
 static void app_legacy_init(void);
 static void app_legacy_handle_trigger(void);
@@ -97,6 +110,14 @@ static void app_legacy_run_self_test_tx(void);
 static void app_legacy_process_self_test_rx(void);
 static void app_legacy_log_self_test_frame(const can_frame_t *frame);
 static void app_legacy_service_ch224(void);
+static void app_legacy_service_aircraft_presence(void);
+static bool app_legacy_should_log_aircraft_error(uint32_t now_tick,
+                                                 app_aircraft_error_kind_t error_kind);
+static void app_legacy_log_aircraft_presence_state(aircraft_presence_state_t state,
+                                                   const aircraft_presence_sample_t *sample);
+static void app_legacy_log_aircraft_presence_uncertain(const aircraft_presence_sample_t *sample);
+static void app_legacy_log_aircraft_presence_adc_error(const aircraft_presence_sample_t *sample,
+                                                       bool sample_valid);
 static void app_legacy_notify_from_isr(uint32_t notify_flags,
                                        BaseType_t *px_higher_priority_task_woken);
 static void app_legacy_copy_text(char *destination, size_t destination_size, const char *source);
@@ -190,6 +211,11 @@ static void app_legacy_init(void)
   s_gps_error_code = HAL_UART_ERROR_NONE;
   (void)memset(&s_gps_summary, 0, sizeof(s_gps_summary));
   (void)memset(s_gps_last_emit_utc, 0, sizeof(s_gps_last_emit_utc));
+  s_aircraft_presence_last_reported_state = AIRCRAFT_PRESENCE_UNKNOWN;
+  s_aircraft_presence_last_error_log_tick = 0U;
+  s_aircraft_presence_last_error_kind = APP_AIRCRAFT_ERROR_NONE;
+  s_aircraft_presence_error_tick_valid = false;
+  aircraft_presence_reset();
 
 #if APP_GPS_UART_LOG_ENABLE
   if (HAL_UART_Receive_IT(&huart3, &s_gps_rx_byte, 1U) == HAL_OK)
@@ -975,6 +1001,7 @@ static void app_legacy_service_runtime(void)
 {
   app_legacy_service_gps();
   app_legacy_service_ch224();
+  app_legacy_service_aircraft_presence();
 
   if (app_legacy_is_loopback_self_test_mode())
   {
@@ -986,6 +1013,112 @@ static void app_legacy_service_runtime(void)
   dronecan_process_rx();
   dronecan_flush_tx();
   app_legacy_run_periodic();
+}
+
+static void app_legacy_service_aircraft_presence(void)
+{
+  aircraft_presence_sample_t sample = {0};
+  uint32_t now_tick = HAL_GetTick();
+  bool sample_valid;
+  bool last_sample_valid;
+
+  sample_valid = aircraft_presence_sample(&sample);
+  if (!sample_valid)
+  {
+    last_sample_valid = aircraft_presence_get_last_sample(&sample);
+    if (app_legacy_should_log_aircraft_error(now_tick, APP_AIRCRAFT_ERROR_ADC))
+    {
+      app_legacy_log_aircraft_presence_adc_error(&sample, last_sample_valid);
+    }
+    return;
+  }
+
+  if (aircraft_presence_is_uncertain_sample(&sample))
+  {
+    if (app_legacy_should_log_aircraft_error(now_tick, APP_AIRCRAFT_ERROR_UNCERTAIN))
+    {
+      app_legacy_log_aircraft_presence_uncertain(&sample);
+    }
+    (void)aircraft_presence_update(&sample);
+    return;
+  }
+
+  s_aircraft_presence_last_error_kind = APP_AIRCRAFT_ERROR_NONE;
+  s_aircraft_presence_error_tick_valid = false;
+
+  if (aircraft_presence_update(&sample) != s_aircraft_presence_last_reported_state)
+  {
+    s_aircraft_presence_last_reported_state = aircraft_presence_get_state();
+    app_legacy_log_aircraft_presence_state(s_aircraft_presence_last_reported_state, &sample);
+  }
+}
+
+static bool app_legacy_should_log_aircraft_error(uint32_t now_tick,
+                                                 app_aircraft_error_kind_t error_kind)
+{
+  if ((s_aircraft_presence_last_error_kind != error_kind) ||
+      !s_aircraft_presence_error_tick_valid)
+  {
+    s_aircraft_presence_last_error_kind = error_kind;
+    s_aircraft_presence_last_error_log_tick = now_tick;
+    s_aircraft_presence_error_tick_valid = true;
+    return true;
+  }
+
+  if ((now_tick - s_aircraft_presence_last_error_log_tick) >=
+      APP_AIRCRAFT_PRESENCE_ERROR_LOG_PERIOD_MS)
+  {
+    s_aircraft_presence_last_error_log_tick = now_tick;
+    return true;
+  }
+
+  return false;
+}
+
+static void app_legacy_log_aircraft_presence_state(aircraft_presence_state_t state,
+                                                   const aircraft_presence_sample_t *sample)
+{
+  char line[96];
+  const char *state_text = (state == AIRCRAFT_PRESENCE_PRESENT) ? "present" : "absent";
+
+  snprintf(line,
+           sizeof(line),
+           "AIRCRAFT presence=%s det1=%umV det2=%umV\r\n",
+           state_text,
+           (unsigned int)sample->det1_mv,
+           (unsigned int)sample->det2_mv);
+  log_uart(line);
+}
+
+static void app_legacy_log_aircraft_presence_uncertain(const aircraft_presence_sample_t *sample)
+{
+  char line[96];
+
+  snprintf(line,
+           sizeof(line),
+           "AIRCRAFT presence=uncertain det1=%umV det2=%umV\r\n",
+           (unsigned int)sample->det1_mv,
+           (unsigned int)sample->det2_mv);
+  log_uart(line);
+}
+
+static void app_legacy_log_aircraft_presence_adc_error(const aircraft_presence_sample_t *sample,
+                                                       bool sample_valid)
+{
+  char line[96];
+
+  if (!sample_valid)
+  {
+    log_uart("AIRCRAFT adc_error det1=NA det2=NA\r\n");
+    return;
+  }
+
+  snprintf(line,
+           sizeof(line),
+           "AIRCRAFT adc_error det1=%umV det2=%umV\r\n",
+           (unsigned int)sample->det1_mv,
+           (unsigned int)sample->det2_mv);
+  log_uart(line);
 }
 
 static void app_legacy_run_periodic(void)
