@@ -3,7 +3,7 @@
 ## Scope 范围
 
 - Feature Slug: `board-bringup`
-- Summary: STM32F103 baseline covering boot proof, RK board power enable defaults, FreeRTOS legacy task migration, CAN transport, DroneCAN runtime path, GPS UART summary logging, and CH224 I2C power negotiation.
+- Summary: STM32F103 baseline covering boot proof, RK board power enable defaults, FreeRTOS legacy task migration, CAN transport, DroneCAN runtime path, GPS UART summary logging, CH224 I2C power negotiation, and RK aircraft presence detection.
 - Last Updated: 2026-04-23
 
 ## Task: Boot proof startup visibility
@@ -83,6 +83,17 @@
 - next-step: 给 USART3 注入真实 NMEA 数据，至少覆盖“有 GLL”和“无 GLL”两类语句集，并核对 summary 是否稳定输出、speed 单位是否正确、overflow 与错误恢复日志是否符合预期。
 - last-updated: 2026-04-23
 
+## Task: Aircraft presence detection
+
+- implemented: yes
+- hardware-validated: blocked
+- done: no
+- priority: medium
+- blockers: No real-board ADC evidence yet for `RK_DET_1` (`PA1`) and `RK_DET_2` (`PB0`), so the 1.40V / 0.92V midpoint thresholds and 1Hz `uncertain` / `adc_error` logging behavior are still only host-verified.
+- evidence: `Core/Inc/app_types.h` now exposes `aircraft_presence_sample_t` and `aircraft_presence_state_t`; `Core/Inc/aircraft_presence.h` and `Core/Src/aircraft_presence.c` implement dual-channel ADC reads on `ADC_CHANNEL_1` and `ADC_CHANNEL_8`; `Core/Src/app_legacy_rtos.c` now services aircraft presence before the CAN mode branch and emits `AIRCRAFT presence=...`, `AIRCRAFT presence=uncertain ...`, and `AIRCRAFT adc_error ...` logs; `python tests/test_aircraft_presence_contract.py`, `python tests/test_aircraft_presence_adc_logic.py`, `python tests/test_aircraft_presence_runtime_logging.py`, and `make -j4` all passed on 2026-04-23.
+- next-step: On target hardware, capture `RK_DET_1`/`RK_DET_2` voltages for both “aircraft absent” and “aircraft present” states, then confirm UART output changes only on stable-state transitions while `uncertain` / `adc_error` logs stay at 1Hz.
+- last-updated: 2026-04-23
+
 ## Task: RK control integration
 
 - implemented: no
@@ -98,3 +109,4 @@
 
 - `tests/` 下现有 16 个 Python 回归检查文件，覆盖 boot proof、RK 供电脚默认配置、CAN loopback、CH224、FreeRTOS、GPS 等主题。本机 Python 环境仍缺少 `pytest` 模块，因此无法统一运行 `pytest`；但本次已直接运行 `python tests/test_rk_board_power_boot_defaults.py` 与 `python tests/test_boot_proof_feedback.py`，两者均通过。
 - `make -j4` 已在 2026-04-23 成功生成 `build/CAN_TEST_1.elf`、`build/CAN_TEST_1.hex` 和 `build/CAN_TEST_1.bin`。
+- `tests/` now includes 19 Python host-side checks after adding `tests/test_aircraft_presence_contract.py`, `tests/test_aircraft_presence_adc_logic.py`, and `tests/test_aircraft_presence_runtime_logging.py`; this environment still lacks `pytest`, so focused scripts must continue to be run directly with `python`.

@@ -1,10 +1,10 @@
 # STM32 Board Bring-Up Baseline Bring-Up Verification
 
-- Bring-up Goal: Confirm that the current firmware baseline boots on the STM32F103 target, runs FreeRTOS, prints boot/runtime logs on USART1, and exercises CAN, DroneCAN, GPS, and CH224 code paths under real hardware conditions.
+- Bring-up Goal: Confirm that the current firmware baseline boots on the STM32F103 target, runs FreeRTOS, prints boot/runtime logs on USART1, exercises CAN, DroneCAN, GPS, CH224, and aircraft presence code paths, and reports RK detection voltages correctly under real hardware conditions.
 - Prerequisites: STM32F103 target board, SWD download tool, USART1 serial capture, CAN transceiver or loopback-ready target, GPS or NMEA source on USART3, CH224 and PD source on I2C1/VBUS, firmware built from commit `2f69606385e7d123c6b926c3468d478b3b279c83`.
-- Expected Result: Board boots with boot proof LED/UART evidence, scheduler runs, selected CAN mode shows expected traffic, GPS summaries print with live input, and CH224 negotiation logs match measured VBUS behavior.
-- Actual Result: Local host verification on 2026-04-23 succeeded with `python tests/test_rk_board_power_boot_defaults.py`, `python tests/test_boot_proof_feedback.py`, and `make -j4`. The resulting firmware still builds as `build/CAN_TEST_1.elf` (`text=41248`, `data=96`, `bss=11824`), and `Core/Src/main.c` now drives `Vsys_CTRL_Pin` and `RK3562_ON_OFF_Pin` high during `MX_GPIO_Init()` so the RK board is supplied by default. No real-board bring-up log, rail measurement, CAN capture, GPS capture, or CH224 electrical measurement evidence was available in this session.
-- Conclusion: Software implementation is present for most baseline subsystems, including the RK board default power-enable path, but overall bring-up remains `hardware-validated: blocked` and `done: no` until real target evidence is recorded.
+- Expected Result: Board boots with boot proof LED/UART evidence, scheduler runs, selected CAN mode shows expected traffic, GPS summaries print with live input, CH224 negotiation logs match measured VBUS behavior, and aircraft presence logs report stable `present/absent` transitions plus 1Hz `uncertain` / `adc_error` diagnostics with `det1` / `det2` voltages.
+- Actual Result: Local host verification on 2026-04-23 succeeded with `python tests/test_aircraft_presence_contract.py`, `python tests/test_aircraft_presence_adc_logic.py`, `python tests/test_aircraft_presence_runtime_logging.py`, `python tests/test_freertos_build_sources.py`, and `make -j4`. The resulting firmware builds as `build/CAN_TEST_1.elf` (`text=43352`, `data=96`, `bss=11848`), and now includes `Core/Src/aircraft_presence.c` plus legacy-runtime logging for `AIRCRAFT presence=present`, `AIRCRAFT presence=absent`, `AIRCRAFT presence=uncertain`, and `AIRCRAFT adc_error` lines. No real-board bring-up log, ADC rail measurement, CAN capture, GPS capture, or CH224 electrical measurement evidence was available in this session.
+- Conclusion: Software implementation is present for most baseline subsystems, including the RK board default power-enable path and the new aircraft presence feature, but overall bring-up remains `hardware-validated: blocked` and `done: no` until real target evidence is recorded.
 - Last Updated: 2026-04-23
 
 ## Test Procedure 测试步骤
@@ -26,4 +26,5 @@
 
 ## Notes 说明
 
+- `RK_DET_1` / `RK_DET_2` 相关的 aircraft presence thresholds 和 1Hz `uncertain` / `adc_error` 日志当前只完成了主机侧脚本检查与交叉编译验证，尚未取得真实板级 ADC 证据。
 - `make` 成功不等于硬件已验证；只有串口日志、总线抓包、测量值或明确板测记录才可以把 `hardware-validated` 置为 `yes`。
