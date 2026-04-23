@@ -39,4 +39,19 @@ typedef struct
   float yaw;
 } telemetry_snapshot_t;
 
+typedef struct
+{
+  uint16_t det1_raw;
+  uint16_t det2_raw;
+  uint16_t det1_mv;
+  uint16_t det2_mv;
+} aircraft_presence_sample_t;
+
+typedef enum
+{
+  AIRCRAFT_PRESENCE_UNKNOWN = 0,
+  AIRCRAFT_PRESENCE_ABSENT,
+  AIRCRAFT_PRESENCE_PRESENT,
+} aircraft_presence_state_t;
+
 #endif /* APP_TYPES_H */

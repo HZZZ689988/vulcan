@@ -42,6 +42,7 @@ Core/Src/dronecan_node.c \
 Core/Src/dronecan_dsdl.c \
 Core/Src/ch224_i2c.c \
 Core/Src/log_uart.c \
+Core/Src/aircraft_presence.c \
 Core/Src/app_legacy_rtos.c \
 Core/Src/stm32f1xx_it.c \
 Core/Src/stm32f1xx_hal_msp.c \
