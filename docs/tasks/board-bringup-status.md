@@ -1,0 +1,100 @@
+# STM32 Board Bring-Up Baseline Task Status
+
+## Scope 范围
+
+- Feature Slug: `board-bringup`
+- Summary: STM32F103 baseline covering boot proof, RK board power enable defaults, FreeRTOS legacy task migration, CAN transport, DroneCAN runtime path, GPS UART summary logging, and CH224 I2C power negotiation.
+- Last Updated: 2026-04-23
+
+## Task: Boot proof startup visibility
+
+- implemented: yes
+- hardware-validated: blocked
+- done: no
+- priority: high
+- blockers: 缺少真实上电板卡与串口/LED观测记录，无法确认 early boot 与 Error_Handler 表现。
+- evidence: `Core/Src/main.c` 在 `SystemClock_Config()` 之前执行 `app_boot_proof_run_early()`，并实现启动 LED 序列、USART1 启动日志、运行期 heartbeat 与错误循环；`make -j4` 已在 2026-04-23 本地通过。
+- next-step: 上板后记录 USART1 启动输出和 LED 序列，覆盖复位到 scheduler 启动全过程。
+- last-updated: 2026-04-23
+
+## Task: RK board supply default-high GPIO
+
+- implemented: yes
+- hardware-validated: blocked
+- done: no
+- priority: high
+- blockers: 缺少真实板卡上电测量与 RK3562 启动证据，无法确认 `Vsys_CTRL_Pin` 和 `RK3562_ON_OFF_Pin` 默认拉高后已经稳定给 RK 板供电。
+- evidence: `Core/Src/main.c` 在 `MX_GPIO_Init()` 中将 `Vsys_CTRL_Pin` 与 `RK3562_ON_OFF_Pin` 归入 `GPIO_PIN_SET` 默认输出分组；`python tests/test_rk_board_power_boot_defaults.py` 已在 2026-04-23 本地通过；`make -j4` 也已在同日通过。
+- next-step: 上板后测量 `Vsys_CTRL`、`RK3562_ON_OFF` 与 RK 侧电源状态，记录串口、示波器或万用表证据。
+- last-updated: 2026-04-23
+
+## Task: FreeRTOS legacy runtime scaffold
+
+- implemented: yes
+- hardware-validated: blocked
+- done: no
+- priority: high
+- blockers: 缺少板级运行证据，未确认 legacy task、EXTI/CAN/UART ISR 与 scheduler 在真实硬件上的稳定性。
+- evidence: `Core/Src/freertos.c` 创建 `legacyAppTask`；`Core/Src/freertos_port_hooks.c` 提供 idle task 静态内存；`Core/Src/app_legacy_rtos.c` 承担主运行循环与 ISR 汇入。
+- next-step: 上板验证 UART heartbeat、任务调度，以及 EXTI/CAN/UART 中断到任务通知链路。
+- last-updated: 2026-04-23
+
+## Task: CAN loopback self-test path
+
+- implemented: yes
+- hardware-validated: blocked
+- done: no
+- priority: high
+- blockers: 缺少目标板实测；当前只有代码与本地构建证据，没有保存的 loopback 串口输出或总线抓取结果。
+- evidence: `Core/Inc/main.h` 默认将 `APP_CAN_RUNTIME_MODE` 设为 `APP_CAN_RUNTIME_MODE_LOOPBACK_SELF_TEST`；`Core/Src/can_if.c` 完成 CAN 启动、FIFO0 通知与 RX 队列；`Core/Src/app_legacy_rtos.c` 发送启动/周期/按键触发的自检帧并记录接收日志。
+- next-step: 在目标板上抓取 `CAN self-test RX` 与 `CAN self-test stat` 日志，并确认 `Trigger_KEY` 立即发送自检帧。
+- last-updated: 2026-04-23
+
+## Task: DroneCAN runtime path
+
+- implemented: yes
+- hardware-validated: blocked
+- done: no
+- priority: high
+- blockers: 默认编译模式仍是 loopback self-test；缺少真实 DroneCAN 总线、对端节点和消息抓包证据。
+- evidence: `Core/Src/dronecan_node.c` 已集成 libcanard，支持 GetNodeInfo、ControlCommand、StatusFeedback、NodeStatus 和 EmergencyLaunch；`dsdl/com/demo/*.uavcan` 提供自定义消息；`Core/Src/app_legacy_rtos.c` 在非 loopback 模式下切入 DroneCAN 服务路径。
+- next-step: 以 `APP_CAN_RUNTIME_MODE=APP_CAN_RUNTIME_MODE_DRONECAN` 重新构建后，在真实总线上验证 GetNodeInfo、heartbeat、ControlCommand 和 `Trigger_KEY` 的 EmergencyLaunch。
+- last-updated: 2026-04-23
+
+## Task: CH224 I2C power negotiation
+
+- implemented: yes
+- hardware-validated: blocked
+- done: no
+- priority: medium
+- blockers: 缺少 CH224 / PD 电源硬件与 I2C 实测日志，无法确认 20V 请求是否被真实接受。
+- evidence: `Core/Src/ch224_i2c.c` 会探测 `0x22/0x23`、写入电压请求寄存器 `0x0A`、读取状态 `0x09` 与电流 `0x50`；`Core/Src/app_legacy_rtos.c` 周期输出 `ready/request/status` 日志。
+- next-step: 连接 CH224 与 PD 电源，在串口日志和万用表/示波器上同时确认 20V 请求结果与 VBUS 变化。
+- last-updated: 2026-04-23
+
+## Task: GPS UART summary logging
+
+- implemented: yes
+- hardware-validated: blocked
+- done: no
+- priority: medium
+- blockers: 缺少 GPS 模块或 NMEA 数据源与串口抓取，无法确认长时间运行时的 overflow 与 restart 行为；当前代码只在 GLL 分支调用 `app_legacy_log_gps_summary()`，若模块不输出 GLL 则可能完全没有 `GPS SUM`；此外 RMC 的 speed 字段会先写入 `speed_text`，而日志统一按 `km/h` 标注，直到 VTG 覆盖前都存在单位误标风险。
+- evidence: `Core/Src/app_legacy_rtos.c` 通过 `HAL_UART_Receive_IT(&huart3, ...)` 接收 GPS 字节流，解析 RMC/VTG/GGA/GSA/GLL，并通过 USART1 输出 `GPS SUM` 汇总；`app_legacy_log_gps_summary()` 仅在 GLL 分支被调用；RMC 与 VTG 共用同一个 `speed_text` 缓冲，但日志固定打印 `km/h`。
+- next-step: 给 USART3 注入真实 NMEA 数据，至少覆盖“有 GLL”和“无 GLL”两类语句集，并核对 summary 是否稳定输出、speed 单位是否正确、overflow 与错误恢复日志是否符合预期。
+- last-updated: 2026-04-23
+
+## Task: RK control integration
+
+- implemented: no
+- hardware-validated: no
+- done: no
+- priority: low
+- blockers: `rk_ctrl.c` 只有请求缓存骨架，当前 `Makefile` 未把它加入 `C_SOURCES`，运行时路径里也没有调用者和消费者；它和本次默认拉高 RK 供电脚是两个独立层次的问题。
+- evidence: `Core/Src/rk_ctrl.c` 仅提供 `submit/fetch` 辅助函数；当前 `Makefile` 的 `C_SOURCES` 未包含 `Core/Src/rk_ctrl.c`。
+- next-step: 先决定 RK 控制是否属于当前 bring-up 基线，再做编译接入与运行时集成。
+- last-updated: 2026-04-23
+
+## Notes 说明
+
+- `tests/` 下现有 16 个 Python 回归检查文件，覆盖 boot proof、RK 供电脚默认配置、CAN loopback、CH224、FreeRTOS、GPS 等主题。本机 Python 环境仍缺少 `pytest` 模块，因此无法统一运行 `pytest`；但本次已直接运行 `python tests/test_rk_board_power_boot_defaults.py` 与 `python tests/test_boot_proof_feedback.py`，两者均通过。
+- `make -j4` 已在 2026-04-23 成功生成 `build/CAN_TEST_1.elf`、`build/CAN_TEST_1.hex` 和 `build/CAN_TEST_1.bin`。
