@@ -16,6 +16,10 @@ CHECKS = [
         "1Hz aircraft error log period macro exists",
     ),
     (
+        re.search(r"#define\s+APP_AIRCRAFT_PRESENCE_STATUS_LOG_PERIOD_MS\s+1000U\b", APP_RTOS),
+        "1Hz aircraft stable status log period macro exists",
+    ),
+    (
         re.search(r"static\s+void\s+app_legacy_service_aircraft_presence\s*\(\s*void\s*\)", APP_RTOS),
         "aircraft presence service helper exists",
     ),
@@ -42,6 +46,14 @@ CHECKS = [
     (
         re.search(r"\(\s*now_tick\s*-\s*s_aircraft_presence_last_error_log_tick\s*\)\s*>=\s*APP_AIRCRAFT_PRESENCE_ERROR_LOG_PERIOD_MS", APP_RTOS),
         "error logging is throttled to 1Hz",
+    ),
+    (
+        re.search(r"\(\s*now_tick\s*-\s*s_aircraft_presence_last_status_log_tick\s*\)\s*>=\s*APP_AIRCRAFT_PRESENCE_STATUS_LOG_PERIOD_MS", APP_RTOS),
+        "stable-state aircraft voltage logging is throttled to 1Hz",
+    ),
+    (
+        re.search(r"app_legacy_should_log_aircraft_status\s*\(\s*now_tick\s*\)", APP_RTOS),
+        "stable-state aircraft voltage logging is considered every sample",
     ),
 ]
 

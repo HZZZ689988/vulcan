@@ -28,6 +28,7 @@
 #define APP_SELF_TEST_REASON_PERIODIC 0x50U
 #define APP_SELF_TEST_REASON_TRIGGER 0x54U
 #define APP_AIRCRAFT_PRESENCE_ERROR_LOG_PERIOD_MS 1000U
+#define APP_AIRCRAFT_PRESENCE_STATUS_LOG_PERIOD_MS 1000U
 
 typedef struct
 {
@@ -88,8 +89,10 @@ static app_gps_summary_t s_gps_summary = {0};
 static char s_gps_last_emit_utc[16] = {0};
 static aircraft_presence_state_t s_aircraft_presence_last_reported_state = AIRCRAFT_PRESENCE_UNKNOWN;
 static uint32_t s_aircraft_presence_last_error_log_tick = 0U;
+static uint32_t s_aircraft_presence_last_status_log_tick = 0U;
 static app_aircraft_error_kind_t s_aircraft_presence_last_error_kind = APP_AIRCRAFT_ERROR_NONE;
 static bool s_aircraft_presence_error_tick_valid = false;
+static bool s_aircraft_presence_status_tick_valid = false;
 
 static void app_legacy_init(void);
 static void app_legacy_handle_trigger(void);
@@ -113,6 +116,7 @@ static void app_legacy_service_ch224(void);
 static void app_legacy_service_aircraft_presence(void);
 static bool app_legacy_should_log_aircraft_error(uint32_t now_tick,
                                                  app_aircraft_error_kind_t error_kind);
+static bool app_legacy_should_log_aircraft_status(uint32_t now_tick);
 static void app_legacy_log_aircraft_presence_state(aircraft_presence_state_t state,
                                                    const aircraft_presence_sample_t *sample);
 static void app_legacy_log_aircraft_presence_uncertain(const aircraft_presence_sample_t *sample);
@@ -213,8 +217,10 @@ static void app_legacy_init(void)
   (void)memset(s_gps_last_emit_utc, 0, sizeof(s_gps_last_emit_utc));
   s_aircraft_presence_last_reported_state = AIRCRAFT_PRESENCE_UNKNOWN;
   s_aircraft_presence_last_error_log_tick = 0U;
+  s_aircraft_presence_last_status_log_tick = 0U;
   s_aircraft_presence_last_error_kind = APP_AIRCRAFT_ERROR_NONE;
   s_aircraft_presence_error_tick_valid = false;
+  s_aircraft_presence_status_tick_valid = false;
   aircraft_presence_reset();
 
 #if APP_GPS_UART_LOG_ENABLE
@@ -1019,6 +1025,7 @@ static void app_legacy_service_aircraft_presence(void)
 {
   aircraft_presence_sample_t sample = {0};
   uint32_t now_tick = HAL_GetTick();
+  aircraft_presence_state_t current_state;
   bool sample_valid;
   bool last_sample_valid;
 
@@ -1046,10 +1053,19 @@ static void app_legacy_service_aircraft_presence(void)
   s_aircraft_presence_last_error_kind = APP_AIRCRAFT_ERROR_NONE;
   s_aircraft_presence_error_tick_valid = false;
 
-  if (aircraft_presence_update(&sample) != s_aircraft_presence_last_reported_state)
+  current_state = aircraft_presence_update(&sample);
+  if (current_state != s_aircraft_presence_last_reported_state)
   {
-    s_aircraft_presence_last_reported_state = aircraft_presence_get_state();
+    s_aircraft_presence_last_reported_state = current_state;
+    s_aircraft_presence_last_status_log_tick = now_tick;
+    s_aircraft_presence_status_tick_valid = true;
     app_legacy_log_aircraft_presence_state(s_aircraft_presence_last_reported_state, &sample);
+    return;
+  }
+
+  if (app_legacy_should_log_aircraft_status(now_tick))
+  {
+    app_legacy_log_aircraft_presence_state(current_state, &sample);
   }
 }
 
@@ -1069,6 +1085,25 @@ static bool app_legacy_should_log_aircraft_error(uint32_t now_tick,
       APP_AIRCRAFT_PRESENCE_ERROR_LOG_PERIOD_MS)
   {
     s_aircraft_presence_last_error_log_tick = now_tick;
+    return true;
+  }
+
+  return false;
+}
+
+static bool app_legacy_should_log_aircraft_status(uint32_t now_tick)
+{
+  if (!s_aircraft_presence_status_tick_valid)
+  {
+    s_aircraft_presence_last_status_log_tick = now_tick;
+    s_aircraft_presence_status_tick_valid = true;
+    return true;
+  }
+
+  if ((now_tick - s_aircraft_presence_last_status_log_tick) >=
+      APP_AIRCRAFT_PRESENCE_STATUS_LOG_PERIOD_MS)
+  {
+    s_aircraft_presence_last_status_log_tick = now_tick;
     return true;
   }
 

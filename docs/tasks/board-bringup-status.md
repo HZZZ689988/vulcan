@@ -4,7 +4,7 @@
 
 - Feature Slug: `board-bringup`
 - Summary: STM32F103 baseline covering boot proof, RK board power enable defaults, FreeRTOS legacy task migration, CAN transport, DroneCAN runtime path, GPS UART summary logging, CH224 I2C power negotiation, and RK aircraft presence detection.
-- Last Updated: 2026-04-23
+- Last Updated: 2026-04-24
 
 ## Task: Boot proof startup visibility
 
@@ -45,10 +45,10 @@
 - hardware-validated: blocked
 - done: no
 - priority: high
-- blockers: 缺少目标板实测；当前只有代码与本地构建证据，没有保存的 loopback 串口输出或总线抓取结果。
-- evidence: `Core/Inc/main.h` 默认将 `APP_CAN_RUNTIME_MODE` 设为 `APP_CAN_RUNTIME_MODE_LOOPBACK_SELF_TEST`；`Core/Src/can_if.c` 完成 CAN 启动、FIFO0 通知与 RX 队列；`Core/Src/app_legacy_rtos.c` 发送启动/周期/按键触发的自检帧并记录接收日志。
-- next-step: 在目标板上抓取 `CAN self-test RX` 与 `CAN self-test stat` 日志，并确认 `Trigger_KEY` 立即发送自检帧。
-- last-updated: 2026-04-23
+- blockers: 缺少目标板实测；loopback 自检路径仍保留但已不再是默认构建模式，尚没有保存的 loopback 串口输出或总线抓取结果。
+- evidence: `Core/Inc/main.h` 仍定义 `APP_CAN_RUNTIME_MODE_LOOPBACK_SELF_TEST`；`Core/Src/main.c` 在显式选择该模式时配置 `CAN_MODE_LOOPBACK`；`Core/Src/can_if.c` 完成 CAN 启动、FIFO0 通知、RX 队列与 `CAN TX: id=... ide=... dlc=... data=...` 发送帧串口镜像；`Core/Src/app_legacy_rtos.c` 发送启动/周期/按键触发的自检帧并记录接收日志；`python tests/test_can_runtime_mode.py` 和 `python tests/test_can_tx_uart_logging.py` 于 2026-04-24 确认自检分支与 TX 日志仍存在。
+- next-step: 如需回归自检，临时以 `APP_CAN_RUNTIME_MODE_LOOPBACK_SELF_TEST` 构建，并在目标板上抓取 `CAN self-test RX` 与 `CAN self-test stat` 日志，确认 `Trigger_KEY` 立即发送自检帧。
+- last-updated: 2026-04-24
 
 ## Task: DroneCAN runtime path
 
@@ -56,10 +56,10 @@
 - hardware-validated: blocked
 - done: no
 - priority: high
-- blockers: 默认编译模式仍是 loopback self-test；缺少真实 DroneCAN 总线、对端节点和消息抓包证据。
-- evidence: `Core/Src/dronecan_node.c` 已集成 libcanard，支持 GetNodeInfo、ControlCommand、StatusFeedback、NodeStatus 和 EmergencyLaunch；`dsdl/com/demo/*.uavcan` 提供自定义消息；`Core/Src/app_legacy_rtos.c` 在非 loopback 模式下切入 DroneCAN 服务路径。
-- next-step: 以 `APP_CAN_RUNTIME_MODE=APP_CAN_RUNTIME_MODE_DRONECAN` 重新构建后，在真实总线上验证 GetNodeInfo、heartbeat、ControlCommand 和 `Trigger_KEY` 的 EmergencyLaunch。
-- last-updated: 2026-04-23
+- blockers: 缺少真实 DroneCAN 总线、对端节点和消息抓包证据；2026-04-24 只完成默认 normal-mode 本地构建和主机侧源码检查，尚不能视作硬件验证。
+- evidence: `Core/Inc/main.h` 默认将 `APP_CAN_RUNTIME_MODE` 设为 `APP_CAN_RUNTIME_MODE_DRONECAN`；`Core/Src/main.c` 在默认非 loopback 分支配置 `hcan.Init.Mode = CAN_MODE_NORMAL`；`Core/Src/can_if.c` 在 `HAL_CAN_AddTxMessage()` 成功后把发送帧打印到 USART1，格式为 `CAN TX: id=0x... ide=... dlc=... data=...`；`Core/Src/dronecan_node.c` 已集成 libcanard，支持 GetNodeInfo、ControlCommand、StatusFeedback、NodeStatus 和 EmergencyLaunch；`dsdl/com/demo/*.uavcan` 提供自定义消息；`Core/Src/app_legacy_rtos.c` 在非 loopback 模式下切入 DroneCAN 服务路径；`python tests/test_can_runtime_mode.py`、`python tests/test_can_tx_uart_logging.py`、`python tests/test_freertos_build_sources.py` 与 `make -j4` 于 2026-04-24 通过。
+- next-step: 烧录默认 normal-mode 固件，在真实总线上验证 GetNodeInfo、heartbeat、ControlCommand 和 `Trigger_KEY` 的 EmergencyLaunch，并保存 USART1 `CAN TX:` 日志与 CAN 抓包进行对照。
+- last-updated: 2026-04-24
 
 ## Task: CH224 I2C power negotiation
 
@@ -79,9 +79,9 @@
 - done: no
 - priority: medium
 - blockers: 缺少 GPS 模块或 NMEA 数据源与串口抓取，无法确认长时间运行时的 overflow 与 restart 行为；当前代码只在 GLL 分支调用 `app_legacy_log_gps_summary()`，若模块不输出 GLL 则可能完全没有 `GPS SUM`；此外 RMC 的 speed 字段会先写入 `speed_text`，而日志统一按 `km/h` 标注，直到 VTG 覆盖前都存在单位误标风险。
-- evidence: `Core/Src/app_legacy_rtos.c` 通过 `HAL_UART_Receive_IT(&huart3, ...)` 接收 GPS 字节流，解析 RMC/VTG/GGA/GSA/GLL，并通过 USART1 输出 `GPS SUM` 汇总；`app_legacy_log_gps_summary()` 仅在 GLL 分支被调用；RMC 与 VTG 共用同一个 `speed_text` 缓冲，但日志固定打印 `km/h`。
-- next-step: 给 USART3 注入真实 NMEA 数据，至少覆盖“有 GLL”和“无 GLL”两类语句集，并核对 summary 是否稳定输出、speed 单位是否正确、overflow 与错误恢复日志是否符合预期。
-- last-updated: 2026-04-23
+- evidence: `Core/Src/app_legacy_rtos.c` 通过 `HAL_UART_Receive_IT(&huart3, ...)` 接收 GPS 字节流，解析 RMC/VTG/GGA/GSA/GLL，并通过 USART1 输出 `GPS SUM` 汇总；`app_legacy_log_gps_summary()` 仅在 GLL 分支被调用；RMC 与 VTG 共用同一个 `speed_text` 缓冲，但日志固定打印 `km/h`；2026-04-24 现场现象为 Beitian 模块 TX LED 闪但 PPS LED 不闪，且旧 GPS 成功 hex 烧录后也失效，暂更偏向模块未定位/天线/供电/环境问题而不是当前固件改动。
+- next-step: 先在开阔天空下等待冷启动并确认 PPS 开始闪烁，同时用 USB-TTL 直接抓模块 TX 的 NMEA；若模块 TX 正常，再核对模块 TX 到 MCU `MCU_GPS_RX`/USART3 PC11、共地、波特率 115200 和串口错误日志。
+- last-updated: 2026-04-24
 
 ## Task: Aircraft presence detection
 
@@ -90,9 +90,9 @@
 - done: no
 - priority: medium
 - blockers: No real-board ADC evidence yet for `RK_DET_1` (`PA1`) and `RK_DET_2` (`PB0`), so the 1.40V / 0.92V midpoint thresholds and 1Hz `uncertain` / `adc_error` logging behavior are still only host-verified.
-- evidence: `Core/Inc/app_types.h` now exposes `aircraft_presence_sample_t` and `aircraft_presence_state_t`; `Core/Inc/aircraft_presence.h` and `Core/Src/aircraft_presence.c` implement dual-channel ADC reads on `ADC_CHANNEL_1` and `ADC_CHANNEL_8`; `Core/Src/app_legacy_rtos.c` now services aircraft presence before the CAN mode branch and emits `AIRCRAFT presence=...`, `AIRCRAFT presence=uncertain ...`, and `AIRCRAFT adc_error ...` logs; `python tests/test_aircraft_presence_contract.py`, `python tests/test_aircraft_presence_adc_logic.py`, `python tests/test_aircraft_presence_runtime_logging.py`, and `make -j4` all passed on 2026-04-23.
-- next-step: On target hardware, capture `RK_DET_1`/`RK_DET_2` voltages for both “aircraft absent” and “aircraft present” states, then confirm UART output changes only on stable-state transitions while `uncertain` / `adc_error` logs stay at 1Hz.
-- last-updated: 2026-04-23
+- evidence: `Core/Inc/app_types.h` now exposes `aircraft_presence_sample_t` and `aircraft_presence_state_t`; `Core/Inc/aircraft_presence.h` and `Core/Src/aircraft_presence.c` implement dual-channel ADC reads on `ADC_CHANNEL_1` and `ADC_CHANNEL_8`; `Core/Src/app_legacy_rtos.c` now services aircraft presence before the CAN mode branch and emits stable `AIRCRAFT presence=... det1=... det2=...` logs at 1Hz, plus 1Hz `AIRCRAFT presence=uncertain ...` and `AIRCRAFT adc_error ...` logs; `python tests/test_aircraft_presence_contract.py`, `python tests/test_aircraft_presence_adc_logic.py`, `python tests/test_aircraft_presence_runtime_logging.py`, `python tests/test_can_runtime_mode.py`, and `make -j4` all passed on 2026-04-24.
+- next-step: On target hardware, capture `RK_DET_1`/`RK_DET_2` voltages for both “aircraft absent” and “aircraft present” states, then confirm USART1 prints 1Hz stable voltage logs and state classification changes correctly.
+- last-updated: 2026-04-24
 
 ## Task: RK control integration
 
@@ -107,6 +107,6 @@
 
 ## Notes 说明
 
-- `tests/` 下现有 16 个 Python 回归检查文件，覆盖 boot proof、RK 供电脚默认配置、CAN loopback、CH224、FreeRTOS、GPS 等主题。本机 Python 环境仍缺少 `pytest` 模块，因此无法统一运行 `pytest`；但本次已直接运行 `python tests/test_rk_board_power_boot_defaults.py` 与 `python tests/test_boot_proof_feedback.py`，两者均通过。
-- `make -j4` 已在 2026-04-23 成功生成 `build/CAN_TEST_1.elf`、`build/CAN_TEST_1.hex` 和 `build/CAN_TEST_1.bin`。
-- `tests/` now includes 19 Python host-side checks after adding `tests/test_aircraft_presence_contract.py`, `tests/test_aircraft_presence_adc_logic.py`, and `tests/test_aircraft_presence_runtime_logging.py`; this environment still lacks `pytest`, so focused scripts must continue to be run directly with `python`.
+- `tests/` 下现有 20 个 Python 主机侧检查文件，覆盖 boot proof、RK 供电脚默认配置、CAN runtime mode / TX UART logging、CH224、FreeRTOS、GPS、aircraft presence 等主题。本机 Python 环境仍缺少 `pytest` 模块，因此 focused scripts 继续直接用 `python` 执行。
+- `python tests/test_aircraft_presence_runtime_logging.py`、`python tests/test_aircraft_presence_adc_logic.py`、`python tests/test_aircraft_presence_contract.py`、`python tests/test_can_runtime_mode.py`、`python tests/test_can_tx_uart_logging.py` 与 `make -j4` 已在 2026-04-24 通过，默认构建模式为 `APP_CAN_RUNTIME_MODE_DRONECAN` / `CAN_MODE_NORMAL`。
+- 2026-04-24 逐个直接运行 `tests/*.py` 时，除既有的 `tests/test_freertos_config_static_alloc.py` 中 `configCHECK_FOR_STACK_OVERFLOW` 期望不匹配外，其余已执行脚本通过；该失败与本次 CAN 默认模式切换无关。

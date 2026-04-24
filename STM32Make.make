@@ -75,6 +75,7 @@ endif
 ######################################
 # C sources
 C_SOURCES =  \
+Core/Src/aircraft_presence.c \
 Core/Src/app_legacy_rtos.c \
 Core/Src/can_if.c \
 Core/Src/ch224_i2c.c \

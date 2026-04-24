@@ -18,8 +18,8 @@ CHECKS = [
         "loopback self-test runtime mode macro exists",
     ),
     (
-        re.search(r"#define\s+APP_CAN_RUNTIME_MODE\s+APP_CAN_RUNTIME_MODE_LOOPBACK_SELF_TEST\b", MAIN_H),
-        "default runtime mode is loopback self-test for debug builds",
+        re.search(r"#define\s+APP_CAN_RUNTIME_MODE\s+APP_CAN_RUNTIME_MODE_DRONECAN\b", MAIN_H),
+        "default runtime mode is DroneCAN normal CAN mode",
     ),
     (
         re.search(
@@ -30,7 +30,7 @@ CHECKS = [
             r"#endif",
             MAIN_C,
         ),
-        "main.c selects loopback CAN mode for self-test builds",
+        "main.c selects normal CAN mode outside self-test builds",
     ),
     (
         re.search(r"Loopback self-test mode", APP_RTOS),
@@ -63,4 +63,4 @@ if failed:
         print(f"[FAIL] Missing {desc}")
     sys.exit(1)
 
-print("CAN loopback self-test mode checks passed.")
+print("CAN runtime mode checks passed.")
