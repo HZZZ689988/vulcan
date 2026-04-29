@@ -90,6 +90,18 @@ CHECKS = [
         re.search(r"app_legacy_service_gps\s*\(\s*\)\s*;", APP_RTOS),
         "GPS service is called from the legacy RTOS loop",
     ),
+    (
+        re.search(r"#define\s+APP_GPS_LOCAL_TIME_OFFSET_HOURS\s+8U\b", MAIN_H),
+        "GPS summary time uses UTC+8 local offset",
+    ),
+    (
+        "APP_GPS_LOCAL_TIME_OFFSET_HOURS" in APP_RTOS
+        and re.search(r"%\s*24U", APP_RTOS)
+        and re.search(r"utc_raw\[0\]\s*-\s*'0'", APP_RTOS)
+        and re.search(r"utc_raw\[1\]\s*-\s*'0'", APP_RTOS)
+        and re.search(r'"%02u:%c%c:%c%c"', APP_RTOS),
+        "GPS summary time wraps UTC+8 across midnight",
+    ),
 ]
 
 failed = [desc for ok, desc in CHECKS if not ok]

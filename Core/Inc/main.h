@@ -90,6 +90,10 @@ extern UART_HandleTypeDef huart1;
 #define APP_GPS_UART_POLL_BYTES 64U
 #endif
 
+#ifndef APP_GPS_LOCAL_TIME_OFFSET_HOURS
+#define APP_GPS_LOCAL_TIME_OFFSET_HOURS 8U
+#endif
+
 #ifndef APP_CH224_ENABLE
 #define APP_CH224_ENABLE 1
 #endif

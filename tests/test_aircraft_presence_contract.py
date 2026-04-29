@@ -51,6 +51,26 @@ CHECKS = [
         "aircraft_presence_is_uncertain_sample declaration exists",
     ),
     (
+        re.search(r"typedef\s+enum\s*\{[\s\S]*AIRCRAFT_PRESENCE_ADC_STAGE_IDLE[\s\S]*AIRCRAFT_PRESENCE_ADC_STAGE_ERROR[\s\S]*\}\s*aircraft_presence_adc_stage_t\s*;", APP_TYPES),
+        "aircraft_presence_adc_stage_t exposes ADC progress stages",
+    ),
+    (
+        re.search(r"typedef\s+struct\s*\{[\s\S]*stage[\s\S]*channel[\s\S]*hal_status[\s\S]*hal_error[\s\S]*adc_state[\s\S]*tick_ms[\s\S]*\}\s*aircraft_presence_adc_diag_t\s*;", APP_TYPES),
+        "aircraft_presence_adc_diag_t exposes last ADC diagnostic fields",
+    ),
+    (
+        re.search(r"void\s+aircraft_presence_set_diagnostic_logging\s*\(\s*bool\s+enabled\s*\)\s*;", HEADER),
+        "aircraft_presence_set_diagnostic_logging declaration exists",
+    ),
+    (
+        re.search(r"bool\s+aircraft_presence_get_adc_diag\s*\(\s*aircraft_presence_adc_diag_t\s*\*\s*out_diag\s*\)\s*;", HEADER),
+        "aircraft_presence_get_adc_diag declaration exists",
+    ),
+    (
+        re.search(r"const\s+char\s+\*\s*aircraft_presence_adc_stage_name\s*\(\s*aircraft_presence_adc_stage_t\s+stage\s*\)\s*;", HEADER),
+        "aircraft_presence_adc_stage_name declaration exists",
+    ),
+    (
         re.search(r"Core/Src/aircraft_presence\.c", MAKEFILE),
         "Makefile includes aircraft_presence.c",
     ),

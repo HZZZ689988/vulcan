@@ -44,6 +44,38 @@ CHECKS = [
         "per-channel ADC helper exists",
     ),
     (
+        re.search(r"aircraft_presence_adc_diag_t", SOURCE),
+        "ADC diagnostic snapshot is tracked",
+    ),
+    (
+        re.search(r"#include\s+\"log_uart\.h\"", SOURCE) is None
+        and re.search(r"\blog_uart\s*\(", SOURCE) is None,
+        "aircraft ADC sampling does not emit per-stage UART logs by default",
+    ),
+    (
+        re.search(r"aircraft_presence_get_adc_diag\s*\(\s*aircraft_presence_adc_diag_t\s*\*\s*out_diag\s*\)", SOURCE),
+        "last ADC diagnostic state can be queried after a failure",
+    ),
+    (
+        all(marker in SOURCE for marker in [
+            "AIRCRAFT_PRESENCE_ADC_STAGE_CONFIG",
+            "AIRCRAFT_PRESENCE_ADC_STAGE_START",
+            "AIRCRAFT_PRESENCE_ADC_STAGE_POLL",
+            "AIRCRAFT_PRESENCE_ADC_STAGE_STOP",
+            "AIRCRAFT_PRESENCE_ADC_STAGE_ERROR",
+        ]),
+        "ADC diagnostic stages identify where a sample stopped",
+    ),
+    (
+        re.search(r"HAL_ADC_GetError\s*\(\s*&hadc1\s*\)", SOURCE)
+        and re.search(r"hadc1\.State", SOURCE),
+        "ADC failure diagnostics include HAL error and ADC state",
+    ),
+    (
+        re.search(r"AIRCRAFT ADC ch=%lu", SOURCE) is None,
+        "temporary per-stage ADC UART log format is removed from default firmware",
+    ),
+    (
         re.search(r"static\s+aircraft_presence_state_t\s+aircraft_presence_classify_sample\s*\(", SOURCE),
         "classification helper exists",
     ),
@@ -61,9 +93,9 @@ CHECKS = [
     ),
 ]
 
-failed = [desc for ok, desc in CHECKS if ok is None]
+failed = [desc for ok, desc in CHECKS if ok is None or ok is False]
 for ok, desc in CHECKS:
-    if ok is not None:
+    if ok is not None and ok is not False:
         print(f"[PASS] {desc}")
 
 if failed:

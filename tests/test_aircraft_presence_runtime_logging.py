@@ -20,6 +20,10 @@ CHECKS = [
         "1Hz aircraft stable status log period macro exists",
     ),
     (
+        re.search(r"APP_AIRCRAFT_PRESENCE_PROBE_LOG_PERIOD_MS", APP_RTOS) is None,
+        "temporary aircraft ADC probe period macro is removed from default runtime",
+    ),
+    (
         re.search(r"static\s+void\s+app_legacy_service_aircraft_presence\s*\(\s*void\s*\)", APP_RTOS),
         "aircraft presence service helper exists",
     ),
@@ -32,6 +36,18 @@ CHECKS = [
         "aircraft presence service runs before CAN mode branch",
     ),
     (
+        re.search(r"aircraft_presence_set_diagnostic_logging\s*\(\s*probe_log_enabled\s*\)", APP_RTOS) is None,
+        "default runtime does not enable per-stage aircraft ADC probe logging",
+    ),
+    (
+        re.search(r"AIRCRAFT probe begin", APP_RTOS) is None,
+        "temporary aircraft probe begin marker is not emitted by default",
+    ),
+    (
+        re.search(r"AIRCRAFT probe %s", APP_RTOS) is None,
+        "temporary aircraft probe completion marker is not emitted by default",
+    ),
+    (
         re.search(r"AIRCRAFT\s+presence=%s\s+det1=%umV\s+det2=%umV", APP_RTOS),
         "stable-state log format includes both voltages",
     ),
@@ -40,8 +56,8 @@ CHECKS = [
         "uncertain log format includes both voltages",
     ),
     (
-        re.search(r"AIRCRAFT\s+adc_error\s+det1=", APP_RTOS),
-        "adc_error log format includes both voltage fields",
+        re.search(r"AIRCRAFT\s+adc_error\s+det1=.*stage=%s\s+ch=%lu\s+state=0x%08lX\s+err=0x%08lX\s+status=%lu", APP_RTOS),
+        "adc_error log format includes voltages and ADC diagnostic fields",
     ),
     (
         re.search(r"\(\s*now_tick\s*-\s*s_aircraft_presence_last_error_log_tick\s*\)\s*>=\s*APP_AIRCRAFT_PRESENCE_ERROR_LOG_PERIOD_MS", APP_RTOS),
@@ -55,11 +71,15 @@ CHECKS = [
         re.search(r"app_legacy_should_log_aircraft_status\s*\(\s*now_tick\s*\)", APP_RTOS),
         "stable-state aircraft voltage logging is considered every sample",
     ),
+    (
+        re.search(r"app_legacy_should_log_aircraft_probe", APP_RTOS) is None,
+        "default runtime does not schedule aircraft ADC probe logging",
+    ),
 ]
 
-failed = [desc for ok, desc in CHECKS if ok is None]
+failed = [desc for ok, desc in CHECKS if ok is None or ok is False]
 for ok, desc in CHECKS:
-    if ok is not None:
+    if ok is not None and ok is not False:
         print(f"[PASS] {desc}")
 
 if failed:

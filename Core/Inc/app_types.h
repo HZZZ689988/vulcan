@@ -49,6 +49,28 @@ typedef struct
 
 typedef enum
 {
+  AIRCRAFT_PRESENCE_ADC_STAGE_IDLE = 0,
+  AIRCRAFT_PRESENCE_ADC_STAGE_CONFIG,
+  AIRCRAFT_PRESENCE_ADC_STAGE_START,
+  AIRCRAFT_PRESENCE_ADC_STAGE_POLL,
+  AIRCRAFT_PRESENCE_ADC_STAGE_READ,
+  AIRCRAFT_PRESENCE_ADC_STAGE_STOP,
+  AIRCRAFT_PRESENCE_ADC_STAGE_DONE,
+  AIRCRAFT_PRESENCE_ADC_STAGE_ERROR,
+} aircraft_presence_adc_stage_t;
+
+typedef struct
+{
+  aircraft_presence_adc_stage_t stage;
+  uint32_t channel;
+  uint32_t hal_status;
+  uint32_t hal_error;
+  uint32_t adc_state;
+  uint32_t tick_ms;
+} aircraft_presence_adc_diag_t;
+
+typedef enum
+{
   AIRCRAFT_PRESENCE_UNKNOWN = 0,
   AIRCRAFT_PRESENCE_ABSENT,
   AIRCRAFT_PRESENCE_PRESENT,
