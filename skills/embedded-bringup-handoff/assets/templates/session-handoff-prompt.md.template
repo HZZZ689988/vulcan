@@ -1,0 +1,28 @@
+请先阅读仓库中的以下文件，再继续当前项目：
+
+- `AGENTS.md`
+- `docs/project-status.md`
+- `docs/tasks/{{feature_slug}}-status.md`
+- `docs/verification/{{feature_slug}}-bringup.md`
+- 最新的 `docs/work-log/*.md`
+- 最新的 `docs/reports/*.md`（如果存在）
+
+目标：继续处理 `{{feature_title}}` 相关工作。
+
+在开始改代码前，请先输出：
+
+1. 已完成的实现项
+2. 未完成的实现项
+3. 被硬件、权限、环境或工具条件阻塞的项目
+4. 已有的硬件验证证据
+5. 最近工作日志中的关键结论
+6. 下一步准备修改的文件和原因
+
+执行要求：
+
+- 如果缺少基础文档，先补齐最小必要文档，再继续实现。
+- 如果只有代码实现，没有真实硬件验证，不要把 `hardware-validated` 设为 `yes`。
+- 有意义的工作进展要追加到 `docs/work-log/YYYY-MM-DD.md`。
+- 如果用户要求今日总结，生成或更新 `docs/reports/YYYY-MM-DD-summary.md`。
+- 结束本次工作前，先更新相关文档，再总结结果。
+- 如果任务状态有变化，同步更新 `docs/project-status.md`。

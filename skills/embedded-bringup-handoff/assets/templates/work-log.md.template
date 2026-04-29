@@ -1,0 +1,32 @@
+# Work Log - {{today}}
+
+## Entry {{time}} {{timezone}}
+
+- Project/Feature: {{feature_title}}
+- Actor: {{actor}}
+- Work Type: implementation | debugging | verification | documentation | planning
+- Files Changed:
+  - {{file_path_or_none}}
+- Commands Run:
+  - {{command_or_none}}
+- Evidence:
+  - {{evidence_or_none}}
+- Result: completed | partial | blocked
+- Open Items:
+  - {{open_item_or_none}}
+- Blockers:
+  - {{blocker_or_none}}
+- Notes:
+  - {{notes}}
+
+## Completed Items
+
+- {{completed_item_or_none}}
+
+## Open Items
+
+- {{unfinished_item_or_none}}
+
+## Blockers
+
+- {{blocker_or_none}}

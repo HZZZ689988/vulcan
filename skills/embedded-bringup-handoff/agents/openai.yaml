@@ -1,0 +1,4 @@
+interface:
+  display_name: "Embedded Bring-Up Handoff"
+  short_description: "Resume embedded and board bring-up work with status, logs, and summaries"
+  default_prompt: "Use this skill to resume embedded firmware, embedded Linux, or Android board bring-up work while keeping implementation status, hardware validation, work logs, blockers, and daily summaries accurate."

@@ -1,0 +1,40 @@
+# {{feature_title}} Task Status
+
+## Scope 范围
+
+- Feature Slug: `{{feature_slug}}`
+- Summary: {{feature_summary}}
+- Last Updated: {{today}}
+
+## Task: {{task_name}}
+
+- implemented: no
+- hardware-validated: no
+- done: no
+- priority: high
+- blockers: none
+- evidence: none
+- last-work-log: `docs/work-log/{{today}}.md`
+- last-summary: none
+- next-step: {{next_step}}
+- last-updated: {{today}}
+
+## Task: {{task_name_2}}
+
+- implemented: no
+- hardware-validated: no
+- done: no
+- priority: medium
+- blockers: none
+- evidence: none
+- last-work-log: `docs/work-log/{{today}}.md`
+- last-summary: none
+- next-step: {{next_step_2}}
+- last-updated: {{today}}
+
+## Notes 说明
+
+- 每个子任务都使用同样的字段。
+- 如果代码已经存在但没有真实硬件验证，保持 `done: no`。
+- 如果验证被硬件条件卡住，把 `hardware-validated` 标成 `blocked`，并补充 `blockers`。
+- `last-work-log` 指向过程记录；任务是否完成以本文件和 verification 文档为准。

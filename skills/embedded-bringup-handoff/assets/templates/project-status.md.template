@@ -1,0 +1,17 @@
+# Project Status
+
+- Project Goal: {{project_goal}}
+- Current Focus: {{current_focus}}
+- Hardware Status: {{hardware_status}}
+- Active Blockers: {{active_blockers}}
+- Priority Now: {{priority_now}}
+- Latest Work Log: `docs/work-log/{{today}}.md`
+- Latest Summary: {{latest_summary}}
+- Linked Docs: `docs/tasks/{{feature_slug}}-status.md`, `docs/verification/{{feature_slug}}-bringup.md`, `docs/templates/session-handoff-prompt.md`
+- Last Updated: {{today}}
+
+## Notes 说明
+
+- 这里记录当前项目最重要的状态，不写成长篇设计文档。
+- 目标是让新的 agent 在短时间内知道：现在重点是什么、卡在哪里、下一步先看哪些文档。
+- 如果今日总结尚未生成，`Latest Summary` 写 `none`。

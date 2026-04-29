@@ -1,0 +1,60 @@
+# {{project_name}} Agent Guide
+
+## Read First 先读这些文件
+
+Read these files before editing code or claiming status:
+
+- `AGENTS.md`
+- `docs/project-status.md`
+- `docs/tasks/{{feature_slug}}-status.md`
+- `docs/verification/{{feature_slug}}-bringup.md`
+- latest relevant `docs/work-log/*.md`
+- latest relevant `docs/reports/*.md`
+- `docs/templates/session-handoff-prompt.md`
+
+If any required file is missing and the current task depends on it, create the minimum useful version first.
+
+## Status Model 状态模型
+
+- `implemented`: `yes | no | blocked`
+- `hardware-validated`: `yes | no | blocked`
+- `done`: `yes | no`
+
+Rules:
+
+- Do not set `hardware-validated: yes` without real hardware evidence.
+- Do not set `done: yes` unless `implemented: yes`, `hardware-validated: yes`, `evidence` is present, and `next-step` is empty or `none`.
+- Work logs record process. Task and verification docs remain the source of truth for completion.
+
+## Work Log 工作日志
+
+- Append to `docs/work-log/YYYY-MM-DD.md` when work changes code, config, task state, verification state, blockers, or project direction.
+- Each entry must include local time, work type, files changed, commands run, evidence, result, open items, and blockers.
+- Do not replace task status with a work-log entry.
+
+## Daily Summary 今日总结
+
+- When the user asks for 今日总结, daily summary, or a report, write or update `docs/reports/YYYY-MM-DD-summary.md`.
+- Split the summary into completed, still in progress, blocked, hardware validation, files updated, and recommended next-session start.
+- Update `docs/project-status.md` if current focus, blockers, latest work log, or latest summary changed.
+
+## Session Discipline 会话纪律
+
+- Update project docs before ending the session.
+- If hardware is unavailable, record blockers honestly.
+- If code changed but docs did not, the handoff is incomplete.
+- Prefer updating existing docs instead of replacing them.
+
+## Current Linked Docs 当前关联文档
+
+- Project overview: `docs/project-status.md`
+- Active task status: `docs/tasks/{{feature_slug}}-status.md`
+- Bring-up verification: `docs/verification/{{feature_slug}}-bringup.md`
+- Work log: `docs/work-log/{{today}}.md`
+- Restart prompt: `docs/templates/session-handoff-prompt.md`
+
+## Notes 说明
+
+- Project name: `{{project_name}}`
+- Active feature: `{{feature_title}}`
+- Last updated: `{{today}}`

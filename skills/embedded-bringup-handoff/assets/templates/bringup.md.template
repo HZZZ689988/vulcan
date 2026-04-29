@@ -1,0 +1,27 @@
+# {{feature_title}} Bring-Up Verification
+
+- Bring-up Goal: {{bringup_goal}}
+- Validation Environment: {{validation_environment}}
+- Prerequisites: {{prerequisites}}
+- Expected Result: {{expected_result}}
+- Actual Result: {{actual_result}}
+- Evidence Level: {{evidence_level}}
+- Evidence: {{evidence}}
+- Conclusion: {{conclusion}}
+- Last Updated: {{today}}
+
+## Test Procedure 测试步骤
+
+1. {{step_1}}
+2. {{step_2}}
+3. {{step_3}}
+
+## Issues Found 发现的问题
+
+- {{issue_1}}
+
+## Notes 说明
+
+- 这里记录真实测试条件和真实结果。
+- 如果还没有上板测试，不要伪造 `Actual Result`，写 `not run yet` 或说明尚未执行。
+- 如果只是编译通过、host 测试、loopback、模拟器或日志推断，不能直接写成真实硬件验证通过。

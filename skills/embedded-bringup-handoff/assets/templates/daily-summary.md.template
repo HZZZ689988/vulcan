@@ -1,0 +1,36 @@
+# Daily Summary - {{today}}
+
+## Completed Today
+
+- {{completed_task}}
+  - Evidence: {{evidence}}
+  - Linked docs: {{linked_docs}}
+
+## Still In Progress
+
+- {{unfinished_task}}
+  - Current state: {{state}}
+  - Next step: {{next_step}}
+
+## Blocked
+
+- {{blocked_task}}
+  - Blocker: {{blocker}}
+  - Required condition: {{required_condition}}
+
+## Hardware Validation
+
+- Validated on real hardware: yes | no | partial
+- Evidence:
+  - {{hardware_evidence}}
+
+## Files Updated
+
+- {{file_path}}
+
+## Recommended Next Session Start
+
+1. Read `AGENTS.md`
+2. Read `docs/project-status.md`
+3. Read this summary
+4. Continue with: {{next_action}}
